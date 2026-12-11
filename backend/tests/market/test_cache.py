@@ -101,3 +101,42 @@ class TestPriceCache:
         cache = PriceCache()
         update = cache.update("AAPL", 190.12345)
         assert update.price == 190.12
+
+
+class TestPriceCacheSeed:
+    """Tests for seed price tracking in PriceCache."""
+
+    def test_first_update_sets_seed(self):
+        cache = PriceCache()
+        update = cache.update("AAPL", 190.00)
+        assert update.seed_price == 190.00
+        assert update.change_since_seed_pct == 0.0
+
+    def test_seed_persists_across_updates(self):
+        cache = PriceCache()
+        cache.update("AAPL", 190.00)
+        cache.update("AAPL", 195.00)
+        update = cache.update("AAPL", 209.00)
+        assert update.seed_price == 190.00
+        assert update.change_since_seed_pct == 10.0
+
+    def test_seed_is_rounded(self):
+        cache = PriceCache()
+        update = cache.update("AAPL", 190.12345)
+        assert update.seed_price == 190.12
+
+    def test_seed_is_per_ticker(self):
+        cache = PriceCache()
+        cache.update("AAPL", 190.00)
+        cache.update("MSFT", 420.00)
+        cache.update("AAPL", 200.00)
+        assert cache.get("AAPL").seed_price == 190.00
+        assert cache.get("MSFT").seed_price == 420.00
+
+    def test_remove_resets_seed(self):
+        cache = PriceCache()
+        cache.update("AAPL", 190.00)
+        cache.update("AAPL", 200.00)
+        cache.remove("AAPL")
+        update = cache.update("AAPL", 250.00)
+        assert update.seed_price == 250.00

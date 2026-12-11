@@ -14,6 +14,14 @@ class PriceUpdate:
     price: float
     previous_price: float
     timestamp: float = field(default_factory=time.time)  # Unix seconds
+    seed_price: float | None = None  # First price seen for this ticker in this process
+
+    @property
+    def change_since_seed_pct(self) -> float:
+        """Percentage change from the seed price (0.0 if no seed is known)."""
+        if not self.seed_price:
+            return 0.0
+        return round((self.price - self.seed_price) / self.seed_price * 100, 4)
 
     @property
     def change(self) -> float:
@@ -46,4 +54,6 @@ class PriceUpdate:
             "change": self.change,
             "change_percent": self.change_percent,
             "direction": self.direction,
+            "seed_price": self.seed_price,
+            "change_since_seed_pct": self.change_since_seed_pct,
         }

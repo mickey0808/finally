@@ -75,3 +75,36 @@ class TestPriceUpdate:
 
         with pytest.raises(AttributeError):
             update.price = 200.00  # Should raise error
+
+
+class TestPriceUpdateSeed:
+    """Tests for seed_price and change_since_seed_pct."""
+
+    def test_seed_defaults_to_none(self):
+        update = PriceUpdate(ticker="AAPL", price=190.50, previous_price=190.00, timestamp=1234567890.0)
+        assert update.seed_price is None
+        assert update.change_since_seed_pct == 0.0
+
+    def test_change_since_seed_pct(self):
+        update = PriceUpdate(
+            ticker="AAPL", price=209.00, previous_price=208.00, timestamp=1234567890.0, seed_price=190.00
+        )
+        assert update.change_since_seed_pct == 10.0
+
+    def test_change_since_seed_pct_negative(self):
+        update = PriceUpdate(
+            ticker="AAPL", price=171.00, previous_price=172.00, timestamp=1234567890.0, seed_price=190.00
+        )
+        assert update.change_since_seed_pct == -10.0
+
+    def test_zero_seed_is_safe(self):
+        update = PriceUpdate(ticker="AAPL", price=1.0, previous_price=1.0, timestamp=1234567890.0, seed_price=0.0)
+        assert update.change_since_seed_pct == 0.0
+
+    def test_to_dict_includes_seed(self):
+        update = PriceUpdate(
+            ticker="AAPL", price=209.00, previous_price=208.00, timestamp=1234567890.0, seed_price=190.00
+        )
+        result = update.to_dict()
+        assert result["seed_price"] == 190.00
+        assert result["change_since_seed_pct"] == 10.0

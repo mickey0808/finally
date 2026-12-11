@@ -17,10 +17,10 @@ from app.market import PriceCache, PriceUpdate, MarketDataSource, create_market_
 
 ### Core Types
 
-- **`PriceUpdate`** — Immutable dataclass: `ticker`, `price`, `previous_price`, `timestamp`, plus properties `change`, `change_percent`, `direction` ("up"/"down"/"flat"), and `to_dict()` for JSON serialization.
+- **`PriceUpdate`** — Immutable dataclass: `ticker`, `price`, `previous_price`, `timestamp`, `seed_price`, plus properties `change`, `change_percent` (tick-to-tick), `direction` ("up"/"down"/"flat"), `change_since_seed_pct` (the watchlist "change %"), and `to_dict()` for JSON serialization (includes `seed_price` and `change_since_seed_pct`).
 
 - **`PriceCache`** — Thread-safe in-memory store. Key methods:
-  - `update(ticker, price, timestamp=None) -> PriceUpdate`
+  - `update(ticker, price, timestamp=None) -> PriceUpdate` — the first update for a ticker sets its `seed_price`; `remove()` resets it
   - `get(ticker) -> PriceUpdate | None`
   - `get_price(ticker) -> float | None`
   - `get_all() -> dict[str, PriceUpdate]`
