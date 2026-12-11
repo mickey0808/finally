@@ -130,6 +130,7 @@ OPENROUTER_API_KEY=your-openrouter-api-key-here
 MASSIVE_API_KEY=
 
 # Optional: Massive poll interval in seconds (default 15 = free tier; paid tiers 2-15)
+# Read by create_market_data_source(): parsed as float, invalid values fall back to 15, minimum 2
 MASSIVE_POLL_INTERVAL=15
 
 # Optional: Set to "true" for deterministic mock LLM responses (testing)
@@ -220,11 +221,18 @@ The database is created and seeded in the FastAPI **lifespan startup hook** (not
 - No manual database setup
 - Fresh Docker volumes start with a clean, seeded database automatically
 
-Startup order:
+App construction (`create_app()`, before lifespan runs):
+1. Create the `PriceCache` and the (unstarted) market data source via `create_market_data_source(cache)`; store both on `app.state`
+2. Include all `/api/*` routers, passing the cache (and source) through router factories or `app.state`; `create_stream_router(cache)` must build a new `APIRouter` on each call (no module-level router)
+3. Mount `StaticFiles` at `/` last (§11)
+
+Lifespan startup order:
 1. Create schema if missing; seed default data if empty
 2. Read watchlist tickers ∪ held tickers
-3. Create `PriceCache`; start the market data source with those tickers
+3. `await source.start(tickers)`
 4. Start the portfolio snapshot background task (records one snapshot immediately)
+
+Lifespan shutdown: cancel the snapshot task, then `await source.stop()`.
 
 The database path comes from `DB_PATH` (default `/app/db/finally.db` in the container, `../db/finally.db` relative to `backend/` locally).
 
@@ -316,7 +324,9 @@ All tables include a `user_id` column defaulting to `"default"`, except `users_p
 
 ### Error Format
 
-All errors use HTTP `4xx` with `{"detail": "human-readable message"}` (FastAPI's default).
+All errors use HTTP `4xx` with `{"detail": "human-readable message"}` — `detail` is always a **string**.
+
+FastAPI's default request-validation error is `422` with `detail` as a list of objects, which breaks this contract. The backend must register a `RequestValidationError` handler that returns `400` with a single string `detail` (e.g. the first error's `msg`). Ticker inputs are uppercased **before** the format regex is checked, so `aapl` is accepted as `AAPL` (do not put the regex in a Pydantic `pattern=` on the raw input).
 
 ### Response Shapes
 

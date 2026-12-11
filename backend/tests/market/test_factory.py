@@ -77,3 +77,39 @@ class TestFactory:
 
         assert isinstance(source, MassiveDataSource)
         assert source._cache is cache
+
+
+class TestPollInterval:
+    """Tests for MASSIVE_POLL_INTERVAL handling."""
+
+    def _make(self, interval: str | None) -> MassiveDataSource:
+        env = {"MASSIVE_API_KEY": "test-key"}
+        if interval is not None:
+            env["MASSIVE_POLL_INTERVAL"] = interval
+        with patch.dict(os.environ, env, clear=True):
+            source = create_market_data_source(PriceCache())
+        assert isinstance(source, MassiveDataSource)
+        return source
+
+    def test_default_when_unset(self):
+        assert self._make(None)._interval == 15.0
+
+    def test_default_when_empty(self):
+        assert self._make("  ")._interval == 15.0
+
+    def test_reads_valid_value(self):
+        assert self._make("5")._interval == 5.0
+
+    def test_reads_fractional_value(self):
+        assert self._make("2.5")._interval == 2.5
+
+    def test_invalid_falls_back_to_default(self):
+        assert self._make("fast")._interval == 15.0
+
+    def test_nan_and_inf_fall_back_to_default(self):
+        assert self._make("nan")._interval == 15.0
+        assert self._make("inf")._interval == 15.0
+
+    def test_clamped_to_minimum(self):
+        assert self._make("0.5")._interval == 2.0
+        assert self._make("-3")._interval == 2.0
